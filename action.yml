@@ -1,0 +1,143 @@
+name: "mcp-replay-ci verify"
+description: "Verify recorded MCP .mcpreplay.jsonl cassettes in CI (redaction, tool order, token budgets, schema stability, idempotency)."
+author: "Sina Estavi"
+
+inputs:
+  cassettes:
+    description: "Space-separated path(s) or glob pattern(s) of .mcpreplay.jsonl cassette files to verify."
+    required: true
+  expect-tools:
+    description: "Comma-separated expected tools/call sequence."
+    required: false
+    default: ""
+  expect-methods:
+    description: "Comma-separated expected JSON-RPC method sequence."
+    required: false
+    default: ""
+  max-response-tokens:
+    description: "Maximum estimated tokens allowed for any single response."
+    required: false
+    default: ""
+  max-total-tokens:
+    description: "Maximum total estimated tokens allowed across a cassette."
+    required: false
+    default: ""
+  baseline:
+    description: "Optional baseline .mcpreplay.jsonl cassette path for schema regression comparison."
+    required: false
+    default: ""
+  allow-errors:
+    description: "Allow JSON-RPC errors inside cassettes ('true' or 'false')."
+    required: false
+    default: "false"
+  allow-error-code:
+    description: "Comma-separated JSON-RPC error codes permitted during verification (e.g. '-32020')."
+    required: false
+    default: ""
+  format:
+    description: "Output format: github, text, or json."
+    required: false
+    default: "github"
+  node-version:
+    description: "Node.js version to use (>=22.13)."
+    required: false
+    default: "22"
+  version:
+    description: "Use 'local' (default) to build and run from the checked-out action repo, or specify a published npm version (e.g. '0.1.0') once released."
+    required: false
+    default: "local"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run mcp-replay-ci verify
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_CASSETTES: ${{ inputs.cassettes }}
+        INPUT_EXPECT_TOOLS: ${{ inputs.expect-tools }}
+        INPUT_EXPECT_METHODS: ${{ inputs.expect-methods }}
+        INPUT_MAX_RESPONSE_TOKENS: ${{ inputs.max-response-tokens }}
+        INPUT_MAX_TOTAL_TOKENS: ${{ inputs.max-total-tokens }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_ALLOW_ERRORS: ${{ inputs.allow-errors }}
+        INPUT_ALLOW_ERROR_CODE: ${{ inputs.allow-error-code }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        ARGS=(verify "--format=${INPUT_FORMAT}")
+        if [ -n "${INPUT_EXPECT_TOOLS}" ]; then
+          ARGS+=("--expect-tools=${INPUT_EXPECT_TOOLS}")
+        fi
+        if [ -n "${INPUT_EXPECT_METHODS}" ]; then
+          ARGS+=("--expect-methods=${INPUT_EXPECT_METHODS}")
+        fi
+        if [ -n "${INPUT_MAX_RESPONSE_TOKENS}" ]; then
+          ARGS+=("--max-response-tokens=${INPUT_MAX_RESPONSE_TOKENS}")
+        fi
+        if [ -n "${INPUT_MAX_TOTAL_TOKENS}" ]; then
+          ARGS+=("--max-total-tokens=${INPUT_MAX_TOTAL_TOKENS}")
+        fi
+        if [ -n "${INPUT_BASELINE}" ]; then
+          ARGS+=("--baseline=${INPUT_BASELINE}")
+        fi
+        if [ "${INPUT_ALLOW_ERRORS}" = "true" ]; then
+          ARGS+=(--allow-errors)
+        fi
+        if [ -n "${INPUT_ALLOW_ERROR_CODE}" ]; then
+          ARGS+=("--allow-error-code=${INPUT_ALLOW_ERROR_CODE}")
+        fi
+
+        # Split whitespace-separated patterns without globbing, then expand each pattern once
+        set -f
+        IFS=$' \t\r\n'
+        PATTERNS=(${INPUT_CASSETTES})
+        set +f
+
+        if [ "${#PATTERNS[@]}" -eq 0 ]; then
+          echo "No cassette files matched: ${INPUT_CASSETTES}" >&2
+          exit 1
+        fi
+
+        shopt -s nullglob
+        shopt -s globstar 2>/dev/null || true
+        FILES=()
+        for pattern in "${PATTERNS[@]}"; do
+          IFS=
+          matched=(${pattern})
+          IFS=$' \t\n'
+          if [ "${#matched[@]}" -gt 0 ]; then
+            FILES+=("${matched[@]}")
+          else
+            echo "No cassette files matched: ${pattern}" >&2
+            exit 1
+          fi
+        done
+
+        if [ -z "${INPUT_VERSION}" ] || [ "${INPUT_VERSION}" = "local" ]; then
+          ACTION_DIR="${ACTION_PATH:-.}"
+          if [ ! -f "${ACTION_DIR}/dist/cli.js" ]; then
+            (
+              cd "${ACTION_DIR}"
+              unset npm_config_workspace NPM_CONFIG_WORKSPACE npm_config_workspaces NPM_CONFIG_WORKSPACES \
+                npm_config_global NPM_CONFIG_GLOBAL npm_config_dry_run NPM_CONFIG_DRY_RUN
+              if [ ! -f node_modules/.bin/tsc ] || ! ./node_modules/.bin/tsc --version >/dev/null 2>&1; then
+                npm ci --include=dev --include=optional --no-audit --no-fund >&2
+              fi
+              npm run build >&2
+            )
+          fi
+          node "${ACTION_DIR}/dist/cli.js" "${ARGS[@]}" -- "${FILES[@]}"
+        else
+          (
+            unset npm_config_workspace NPM_CONFIG_WORKSPACE npm_config_workspaces NPM_CONFIG_WORKSPACES \
+              npm_config_global NPM_CONFIG_GLOBAL npm_config_dry_run NPM_CONFIG_DRY_RUN
+            npx --yes --package="mcp-replay-ci@${INPUT_VERSION}" -- mcp-replay-ci "${ARGS[@]}" -- "${FILES[@]}"
+          )
+        fi

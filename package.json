@@ -1,0 +1,60 @@
+{
+  "name": "mcp-replay-ci",
+  "version": "0.1.0",
+  "description": "Zero-dependency, offline MCP cassette recorder, deterministic replayer, chaos fault injector, and CI verifier.",
+  "license": "MIT",
+  "author": "Sina Estavi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SinaEstavi/mcp-replay-ci.git"
+  },
+  "homepage": "https://github.com/SinaEstavi/mcp-replay-ci#readme",
+  "bugs": {
+    "url": "https://github.com/SinaEstavi/mcp-replay-ci/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "replay",
+    "cassette",
+    "ci",
+    "testing",
+    "chaos-testing",
+    "sse",
+    "json-rpc",
+    "redaction"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "mcp-replay-ci": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "build": "tsc && node -e \"import('node:fs').then(fs => fs.chmodSync('dist/cli.js', 0o755))\"",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "demo": "npm run build && node dist/cli.js demo",
+    "prepublishOnly": "npm run clean && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
