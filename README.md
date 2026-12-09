@@ -218,6 +218,13 @@ Cassettes are newline-delimited JSON (`.mcpreplay.jsonl`):
 
 ---
 
+## Companion Lab & Agent Skill
+
+- **Open Source Studio & Lab Index:** [sinaestavi.com/lab/](https://sinaestavi.com/lab/)
+- **Machine-Readable Agent Skill Contract:** [sinaestavi.com/lab/skills/mcp-replay-ci.md](https://sinaestavi.com/lab/skills/mcp-replay-ci.md)
+
+---
+
 ## License
 
 MIT License. Copyright (c) 2026 Sina Estavi.
