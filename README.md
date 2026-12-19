@@ -218,10 +218,19 @@ Cassettes are newline-delimited JSON (`.mcpreplay.jsonl`):
 
 ---
 
-## Companion Lab & Agent Skill
+## Architecture Blueprint & Companion Research
 
-- **Open Source Studio & Lab Index:** [sinaestavi.com/lab/](https://sinaestavi.com/lab/)
-- **Machine-Readable Agent Skill Contract:** [sinaestavi.com/lab/skills/mcp-replay-ci.md](https://sinaestavi.com/lab/skills/mcp-replay-ci.md)
+![Deterministic MCP Cassette Replay & Transport Chaos Blueprint](./docs/architecture-blueprint.webp)
+
+- **Interactive Lab Kit (7:46 Video w/ 5-Lang Captions, 14-Slide PDF, 12-Question Quiz, 18 Flashcards):** [sinaestavi.com/lab/mcp-replay-ci/](https://sinaestavi.com/lab/mcp-replay-ci/)
+- **Canonical Systems Paper:** [*Offline Deterministic MCP Cassette Replay & Transport Chaos Testing*](https://sinaestavi.com/lab/research/deterministic-mcp-cassette-replay-chaos/)
+- **64-Minute Architectural Deep Dive Podcast (EN):** [sinaestavi.com/podcast/deterministic-mcp-cassette-replay-chaos/](https://sinaestavi.com/podcast/deterministic-mcp-cassette-replay-chaos/) · **Persian Deep Dive (FA):** [sinaestavi.com/fa/podcast/deterministic-mcp-cassette-replay-chaos/](https://sinaestavi.com/fa/podcast/deterministic-mcp-cassette-replay-chaos/)
+- **Offline Architecture Briefing:** [`docs/architecture-study-guide.md`](./docs/architecture-study-guide.md)
+- **Machine-Readable Agent Skill:** [`SKILL.md`](./SKILL.md) (hosted copy: [sinaestavi.com/lab/skills/mcp-replay-ci.md](https://sinaestavi.com/lab/skills/mcp-replay-ci.md))
+
+## Agent Skill
+
+This repository ships [SKILL.md](./SKILL.md) at the root so Claude Code, Codex CLI, Gemini CLI, and Cursor can invoke `mcp-replay-ci demo`, `record`, `replay --fault`, `verify`, and `inspect` offline without live API keys.
 
 ---
 
