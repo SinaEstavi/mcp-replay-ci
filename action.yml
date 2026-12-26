@@ -2,6 +2,10 @@ name: "mcp-replay-ci verify"
 description: "Verify recorded MCP .mcpreplay.jsonl cassettes in CI (redaction, tool order, token budgets, schema stability, idempotency)."
 author: "Sina Estavi"
 
+branding:
+  icon: "repeat"
+  color: "purple"
+
 inputs:
   cassettes:
     description: "Space-separated path(s) or glob pattern(s) of .mcpreplay.jsonl cassette files to verify."

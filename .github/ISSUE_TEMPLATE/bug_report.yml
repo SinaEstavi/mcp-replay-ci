@@ -1,0 +1,24 @@
+name: Bug Report / Redaction or Replay Issue
+description: Report a crash, replay mismatch, or non-sensitive chaos edge case
+labels: ["bug", "triage"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Tool & Runtime Version
+      placeholder: "e.g. v0.1.0 · Node 22.14.0 · macOS 15"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Synthetic Reproduction (NEVER paste real tokens, cookies, or private cassettes!)
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Output
+    validations:
+      required: true

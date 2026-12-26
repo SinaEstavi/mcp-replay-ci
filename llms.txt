@@ -1,0 +1,19 @@
+# mcp-replay-ci
+
+> Zero-dependency MCP cassette recorder, offline deterministic replayer, pre-disk secret redactor, and 6-mode transport chaos CI verifier (Node >=22.13, Streamable HTTP + stdio).
+
+## When to use
+
+Catch duplicate side-effects (`create_invoice` double-billing on SSE drops), stale `Mcp-Session-Id` 404 loops, schema regressions, token-budget blowups, and secret leaks offline in CI with zero API keys.
+
+## Commands
+
+- Demo: `npx mcp-replay-ci demo` (pending npm v0.1.0; from source: `node dist/cli.js demo`)
+- Record: `mcp-replay-ci record --target http://127.0.0.1:8080/mcp --out flow.mcpreplay.jsonl`
+- Replay chaos: `mcp-replay-ci replay flow.mcpreplay.jsonl --port 8787 --fault sse-drop-after-tool-exec`
+- Verify: `mcp-replay-ci verify flow.mcpreplay.jsonl --expect-tools create_invoice --format json`
+
+## Docs & suite
+
+- `README.md`, `SECURITY.md`, `SKILL.md`, `agents.json`
+- Companion harness suite: `https://github.com/SinaEstavi/caserig`

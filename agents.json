@@ -1,0 +1,41 @@
+{
+  "description": "Optional capability manifest for mcp-replay-ci. This file is informational.",
+  "name": "mcp-replay-ci",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Sina Estavi",
+  "repository": "https://github.com/SinaEstavi/mcp-replay-ci",
+  "runtime": "node >=22.13.0",
+  "offlineReplayAndVerify": true,
+  "runtimeDependencies": 0,
+  "skill": "./SKILL.md",
+  "cli": {
+    "command": "mcp-replay-ci",
+    "sourceFallback": "node dist/cli.js",
+    "subcommands": ["demo", "record", "replay", "verify", "inspect"],
+    "transports": ["streamable-http", "stdio"],
+    "protocolProfiles": ["2025-11-25", "2026-07-28 (experimental draft snapshot)"],
+    "chaosFaults": [
+      "sse-drop-mid-stream",
+      "sse-drop-after-tool-exec",
+      "session-404",
+      "ows-header",
+      "oauth-401",
+      "slow-chunk"
+    ],
+    "verifyFormats": ["text", "json", "github"]
+  },
+  "security": {
+    "preDiskRedactionDefault": true,
+    "loopbackBindDefault": "127.0.0.1",
+    "policy": "./SECURITY.md"
+  },
+  "ecosystem": [
+    "https://github.com/SinaEstavi/caserig",
+    "https://github.com/SinaEstavi/model-abi-diff"
+  ],
+  "limitations": [
+    "experimental 2026-07-28 profile is a draft snapshot (2026-12-08) and may diverge from later MCP revisions",
+    "split-SSE redaction matches known secret patterns and sensitive keys, not arbitrary unlabelled text"
+  ]
+}
