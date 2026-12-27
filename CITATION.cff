@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use mcp-replay-ci, please cite the software."
+type: software
+title: mcp-replay-ci
+version: 0.1.0
+authors:
+  - family-names: Estavi
+    given-names: Sina
+    website: "https://sinaestavi.com"
+repository-code: "https://github.com/SinaEstavi/mcp-replay-ci"
+url: "https://sinaestavi.com/lab/mcp-replay-ci/"
+license: MIT
+keywords:
+  - mcp
+  - model-context-protocol
+  - cassette-replay
+  - chaos-testing
+  - sse
+  - secret-redaction
+  - ci

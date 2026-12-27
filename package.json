@@ -42,9 +42,12 @@
   "files": [
     "dist",
     "README.md",
+    "SECURITY.md",
     "SKILL.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "agents.json",
+    "llms.txt"
   ],
   "scripts": {
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
