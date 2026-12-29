@@ -6,7 +6,7 @@
   "author": "Sina Estavi",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SinaEstavi/mcp-replay-ci.git"
+    "url": "git+https://github.com/SinaEstavi/mcp-replay-ci.git"
   },
   "homepage": "https://github.com/SinaEstavi/mcp-replay-ci#readme",
   "bugs": {

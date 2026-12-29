@@ -1,81 +1,153 @@
 name: Release
 
-on:
+"on":
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
-  publish:
-    name: Build, verify & publish to npm (OIDC)
+  build:
+    name: Build, verify & pack tarball
     runs-on: ubuntu-latest
-    environment:
-      name: npm
-    timeout-minutes: 10
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
 
-      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+      - name: Verify pinned npm (OIDC requires >= 11.5.1)
         run: |
-          npm install -g npm@latest
-          node -e '
-            const { execFileSync } = require("node:child_process");
-            const ver = execFileSync("npm", ["--version"], { encoding: "utf8" }).trim();
-            const [maj, min, pat] = ver.split(".").map(Number);
-            console.log(`npm version: ${ver}`);
-            if (maj < 11 || (maj === 11 && min < 5) || (maj === 11 && min === 5 && pat < 1)) {
-              throw new Error(`npm >= 11.5.1 required for OIDC Trusted Publishing, got ${ver}`);
-            }
-          '
+          npm install -g npm@11.21.3
+          test "$(npm --version)" = "11.21.3"
 
-      - name: Verify git tag matches package.json version
-        shell: bash
+      - name: Verify tag and package versions
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          PKG_VER="$(node -p "JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version")"
-          if [ "$TAG_NAME" != "v$PKG_VER" ]; then
-            echo "Mismatch: tag=$TAG_NAME vs package.json=v$PKG_VER" >&2
-            exit 1
-          fi
-          echo "Verified tag $TAG_NAME matches package.json version $PKG_VER"
+          node -e '
+            const { version } = require("./package.json");
+            if (typeof version !== "string" || !version || process.env.TAG_NAME !== "v" + version) {
+              throw new Error("Tag does not match package.json version");
+            }
+            if (require("node:fs").existsSync("package-lock.json")) {
+              const lock = require("./package-lock.json");
+              if (lock.version !== version || lock.packages?.[""]?.version !== version) {
+                throw new Error("Lockfile versions do not match package.json");
+              }
+            }
+          '
 
-      - name: Install, typecheck, test & smoke demo
+      - name: Install dependencies, typecheck, test and run demo
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run typecheck
           npm test
           node dist/cli.js demo
 
-      - name: Guard tarball size (< 120 KB) & verify entries
+      - name: Pack once, verify contents and write SHA-256 checksum
+        shell: bash
         run: |
-          node -e '
-            const { execFileSync } = require("node:child_process");
-            const [pack] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--ignore-scripts", "--json"], { encoding: "utf8" }));
-            console.log(`Tarball: ${pack.filename}, ${pack.entryCount} files, ${pack.size} B packed`);
-            if (pack.size > 120 * 1024) throw new Error(`Tarball bloat detected: ${pack.size} B > 120 KB`);
-            const badImg = pack.files.find(f => /\.(webp|png|jpe?g|gif)$/i.test(f.path));
-            if (badImg) throw new Error(`Binary doc asset leaked into npm tarball: ${badImg.path}`);
-            if (!pack.files.some(f => f.path === "dist/cli.js")) throw new Error("Missing dist/cli.js in tarball");
+          set -euo pipefail
+          mkdir -p release-dist
+          npm pack --ignore-scripts --json --pack-destination release-dist | node -e '
+            const fs = require("node:fs");
+            const { createHash } = require("node:crypto");
+            const raw = fs.readFileSync(0, "utf8");
+            const parsed = JSON.parse(raw);
+            const pack = Array.isArray(parsed) ? parsed[0] : (parsed && typeof parsed.filename === "string") ? parsed : Object.values(parsed ?? {})[0];
+            if (!pack || typeof pack.filename !== "string" || !pack.filename.endsWith(".tgz") ||
+                pack.filename.includes("/") || pack.filename.includes("\\") || pack.filename.includes("..") ||
+                /[\r\n]/.test(pack.filename)) {
+              throw new Error("Invalid tarball filename");
+            }
+            if (!Number.isSafeInteger(pack.size) || pack.size <= 0 || pack.size > 120 * 1024) {
+              throw new Error("Invalid tarball size or exceeds 120 KiB");
+            }
+            if (!Array.isArray(pack.files) || !pack.files.some(f => f.path === "dist/cli.js")) {
+              throw new Error("Missing dist/cli.js in tarball");
+            }
+            if (pack.files.some(f => typeof f.path !== "string" || /\.(webp|png|jpe?g|gif|svg|mp4)$/i.test(f.path))) {
+              throw new Error("Invalid path or media asset in tarball");
+            }
+            const pkg = require("./package.json");
+            if (pkg.repository?.url !== "git+https://github.com/SinaEstavi/mcp-replay-ci.git") {
+              throw new Error("Unexpected package.json repository URL");
+            }
+            const file = "release-dist/" + pack.filename;
+            const stat = fs.lstatSync(file);
+            if (!stat.isFile() || stat.size !== pack.size || fs.readdirSync("release-dist").length !== 1) {
+              throw new Error("Expected one regular tarball matching the reported size");
+            }
+            const hash = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+            fs.writeFileSync("release-dist/TARBALL.sha256", hash + "  " + pack.filename + "\n");
           '
 
-      - name: Publish to npm with OIDC SLSA provenance
-        run: npm publish --provenance --access public
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: npm-package
+          path: release-dist/
+          if-no-files-found: error
 
-      - name: Create GitHub Release
+  publish:
+    name: Publish to npm (OIDC)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-package
+          path: release-dist
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Verify pinned npm (OIDC requires >= 11.5.1)
+        run: |
+          npm install -g npm@11.21.3
+          test "$(npm --version)" = "11.21.3"
+
+      - name: Verify checksum and publish the tested tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd release-dist && sha256sum -c TARBALL.sha256)
+          shopt -s nullglob
+          tgzes=(release-dist/*.tgz)
+          [ "${#tgzes[@]}" -eq 1 ] || { echo "Expected exactly 1 tarball, found ${#tgzes[@]}" >&2; exit 1; }
+          npm publish "./${tgzes[0]}" --provenance --access public --ignore-scripts
+
+  github-release:
+    name: Create GitHub Release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create release if missing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
-        run: gh release create "$TAG_NAME" --generate-notes --verify-tag
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG_NAME already exists; skipping."
+          else
+            gh release create "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag
+          fi
