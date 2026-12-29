@@ -62,7 +62,7 @@ jobs:
             const { createHash } = require("node:crypto");
             const raw = fs.readFileSync(0, "utf8");
             const parsed = JSON.parse(raw);
-            const pack = Array.isArray(parsed) ? parsed[0] : parsed;
+            const pack = Array.isArray(parsed) ? parsed[0] : (parsed && typeof parsed.filename === "string") ? parsed : Object.values(parsed ?? {})[0];
             if (!pack || typeof pack.filename !== "string" || !pack.filename.endsWith(".tgz") ||
                 pack.filename.includes("/") || pack.filename.includes("\\") || pack.filename.includes("..") ||
                 /[\r\n]/.test(pack.filename)) {
@@ -128,7 +128,7 @@ jobs:
           shopt -s nullglob
           tgzes=(release-dist/*.tgz)
           [ "${#tgzes[@]}" -eq 1 ] || { echo "Expected exactly 1 tarball, found ${#tgzes[@]}" >&2; exit 1; }
-          npm publish "${tgzes[0]}" --provenance --access public --ignore-scripts
+          npm publish "./${tgzes[0]}" --provenance --access public --ignore-scripts
 
   github-release:
     name: Create GitHub Release
